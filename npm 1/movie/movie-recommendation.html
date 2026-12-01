@@ -1,0 +1,583 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Movie Recommendation Lounge</title>
+  <style>
+    :root {
+      --main-bg: #090b16;
+      --surface: rgba(18, 23, 45, 0.62);
+      --surface-strong: rgba(18, 23, 45, 0.92);
+      --text: #eff3ff;
+      --muted: #abb3d1;
+      --accent: #ff8b48;
+      --accent-soft: rgba(255, 139, 72, 0.18);
+      --glow: rgba(255, 139, 72, 0.35);
+      --particle: rgba(255, 145, 87, 0.22);
+      --shadow: 0 30px 80px rgba(0,0,0,0.27);
+      color-scheme: dark;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      overflow-x: hidden;
+      font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--text);
+      background: radial-gradient(circle at top, rgba(255,255,255,0.08), transparent 25%),
+                  radial-gradient(circle at bottom right, rgba(255,180,130,0.08), transparent 18%),
+                  linear-gradient(180deg, #05060c 0%, #090b16 32%, #07080f 100%);
+      transition: background 0.8s ease, color 0.8s ease;
+    }
+
+    .page-wrap {
+      position: relative;
+      min-height: 100vh;
+      padding: 36px 24px 48px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+      z-index: 1;
+    }
+
+    .hero {
+      max-width: 1180px;
+      margin: 0 auto;
+      display: grid;
+      gap: 24px;
+      align-items: start;
+    }
+
+    .hero-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 16px;
+    }
+
+    .title-block {
+      max-width: 640px;
+      backdrop-filter: blur(22px);
+      background: rgba(10, 12, 24, 0.6);
+      border: 1px solid rgba(255,255,255,0.08);
+      border-radius: 28px;
+      padding: 30px;
+      box-shadow: var(--shadow);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .title-block::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(140deg, rgba(255,255,255,0.04), transparent 40%, rgba(255,255,255,0.03));
+      pointer-events: none;
+    }
+
+    .title-block h1 {
+      margin: 0 0 12px;
+      font-size: clamp(2.8rem, 4vw, 4.1rem);
+      line-height: 1.02;
+      letter-spacing: -0.04em;
+    }
+
+    .title-block p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 1rem;
+      line-height: 1.7;
+    }
+
+    .theme-switcher {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      align-items: center;
+    }
+
+    .theme-switcher label {
+      font-size: 0.95rem;
+      color: var(--muted);
+    }
+
+    .theme-switcher select,
+    .theme-switcher button {
+      border: none;
+      border-radius: 999px;
+      padding: 12px 18px;
+      font: inherit;
+      background: rgba(255,255,255,0.08);
+      color: var(--text);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.08);
+      transition: transform 0.2s ease, background 0.3s ease;
+      cursor: pointer;
+    }
+
+    .theme-switcher button:hover,
+    .theme-switcher select:hover {
+      transform: translateY(-1px);
+      background: rgba(255,255,255,0.12);
+    }
+
+    .recommendations {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 22px;
+      width: min(1150px, 100%);
+      margin: 0 auto;
+    }
+
+    .movie-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 26px;
+      border: 1px solid rgba(255,255,255,0.1);
+      background: rgba(12, 15, 31, 0.54);
+      backdrop-filter: blur(18px);
+      box-shadow: var(--shadow);
+      padding: 24px;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      transition: transform 0.4s ease, background 0.4s ease, border-color 0.4s ease;
+    }
+
+    .movie-card:hover {
+      transform: translateY(-8px);
+    }
+
+    .movie-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at top left, rgba(255,255,255,0.05), transparent 25%);
+      pointer-events: none;
+    }
+
+    .movie-card h2 {
+      margin: 0 0 12px;
+      font-size: 1.55rem;
+    }
+
+    .movie-card .meta {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+      font-size: 0.92rem;
+      color: var(--muted);
+    }
+
+    .movie-card .tag {
+      padding: 8px 12px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+    }
+
+    .movie-card p {
+      margin: 0;
+      line-height: 1.7;
+      color: var(--muted);
+    }
+
+    .movie-card .rating {
+      margin-top: 22px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      font-size: 0.95rem;
+      color: var(--text);
+    }
+
+    .movie-card .rating span {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 14px;
+      border-radius: 999px;
+      background: rgba(255,255,255,0.08);
+      box-shadow: inset 0 0 0 1px rgba(255,255,255,0.06);
+    }
+
+    .movie-card button {
+      margin-top: 18px;
+      width: fit-content;
+      border: none;
+      border-radius: 999px;
+      padding: 12px 24px;
+      color: var(--main-bg);
+      background: var(--accent);
+      box-shadow: 0 18px 45px rgba(255,139,72,0.24);
+      cursor: pointer;
+      font-weight: 600;
+      transition: transform 0.2s ease, box-shadow 0.3s ease, background 0.3s ease;
+    }
+
+    .movie-card button:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 24px 55px rgba(255,139,72,0.28);
+    }
+
+    .particle-layer {
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      overflow: hidden;
+    }
+
+    .particle {
+      position: absolute;
+      border-radius: 50%;
+      opacity: 0.75;
+      animation: float 18s ease-in-out infinite;
+      filter: blur(0.35px);
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0) scale(1); }
+      50% { transform: translateY(-34px) scale(1.05); }
+    }
+
+    .spark {
+      position: absolute;
+      width: 120%;
+      height: 120%;
+      left: -10%;
+      top: -10%;
+      pointer-events: none;
+      background: radial-gradient(circle, rgba(255,255,255,0.04) 0%, transparent 48%);
+      opacity: 0.6;
+      mix-blend-mode: screen;
+    }
+
+    .theme-hero {
+      position: absolute;
+      inset: 0;
+      overflow: hidden;
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    .gradient-wave {
+      position: absolute;
+      left: 50%;
+      width: 140%;
+      height: 140%;
+      transform: translateX(-50%);
+      filter: blur(48px);
+      opacity: 0.6;
+      border-radius: 50%;
+    }
+
+    .theme-card {
+      position: relative;
+      overflow: hidden;
+      border-radius: 28px;
+      background: rgba(255,255,255,0.04);
+      border: 1px solid rgba(255,255,255,0.08);
+      box-shadow: 0 28px 80px rgba(0,0,0,0.24);
+      padding: 20px;
+    }
+
+    .theme-card h3 {
+      margin: 0 0 14px;
+      font-size: 1.05rem;
+      letter-spacing: 0.02em;
+    }
+
+    .theme-card p {
+      margin: 0;
+      color: var(--muted);
+      line-height: 1.7;
+      font-size: 0.95rem;
+    }
+
+    .footer {
+      max-width: 1180px;
+      width: 100%;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      color: var(--muted);
+    }
+
+    .footer a {
+      color: var(--text);
+      text-decoration: none;
+      border-bottom: 1px dashed rgba(255,255,255,0.22);
+    }
+
+    @media (max-width: 720px) {
+      .title-block { padding: 26px; }
+      .movie-card { padding: 20px; }
+      .theme-switcher { justify-content: center; }
+      .footer { justify-content: center; text-align: center; }
+    }
+
+    body.dark {
+      --main-bg: #050715;
+      --surface: rgba(5, 7, 21, 0.62);
+      --surface-strong: rgba(7, 10, 24, 0.96);
+      --text: #f0f5ff;
+      --muted: #a8b1d0;
+      --accent: #ff9a4b;
+      --accent-soft: rgba(255, 154, 75, 0.18);
+      --glow: rgba(255, 154, 75, 0.32);
+      --particle: rgba(255, 150, 86, 0.22);
+      --shadow: 0 30px 80px rgba(0,0,0,0.28);
+      background: radial-gradient(circle at top, rgba(58, 81, 154, 0.18), transparent 18%),
+                  radial-gradient(circle at bottom right, rgba(255, 129, 95, 0.14), transparent 18%),
+                  linear-gradient(135deg, #050715 0%, #090c1d 40%, #12172f 100%);
+    }
+
+    body.neon {
+      --main-bg: #020204;
+      --surface: rgba(7, 7, 14, 0.7);
+      --surface-strong: rgba(11, 11, 23, 0.96);
+      --text: #e5f6ff;
+      --muted: #99d4ff;
+      --accent: #16f3ff;
+      --accent-soft: rgba(22, 243, 255, 0.14);
+      --glow: rgba(58, 255, 245, 0.22);
+      --particle: rgba(40, 230, 255, 0.20);
+      --shadow: 0 30px 80px rgba(0,0,0,0.28);
+      background: radial-gradient(circle at top left, rgba(22, 255, 255, 0.12), transparent 18%),
+                  radial-gradient(circle at 80% 10%, rgba(255, 20, 248, 0.14), transparent 14%),
+                  linear-gradient(135deg, #010204 0%, #070712 35%, #020205 100%);
+    }
+
+    body.sunset {
+      --main-bg: #1a0812;
+      --surface: rgba(27, 9, 18, 0.58);
+      --surface-strong: rgba(25, 11, 20, 0.94);
+      --text: #fff3f6;
+      --muted: #ffcfdf;
+      --accent: #ff7a48;
+      --accent-soft: rgba(255, 122, 72, 0.2);
+      --glow: rgba(255, 116, 99, 0.28);
+      --particle: rgba(255, 103, 86, 0.20);
+      --shadow: 0 30px 80px rgba(0,0,0,0.26);
+      background: radial-gradient(circle at top left, rgba(255, 121, 92, 0.16), transparent 20%),
+                  radial-gradient(circle at bottom right, rgba(255, 61, 143, 0.12), transparent 18%),
+                  linear-gradient(145deg, #17060f 0%, #2d0917 32%, #270711 100%);
+    }
+
+    body.dark .movie-card button {
+      background: linear-gradient(135deg, #ff8e4d, #ffb159);
+      color: #090912;
+    }
+
+    body.neon .movie-card button {
+      background: linear-gradient(135deg, #0ff, #ff3acc);
+      color: #07060c;
+      box-shadow: 0 20px 50px rgba(22, 243, 255, 0.26);
+    }
+
+    body.sunset .movie-card button {
+      background: linear-gradient(135deg, #ffba73, #ff5a86);
+      color: #1d0418;
+      box-shadow: 0 20px 50px rgba(255, 90, 134, 0.24);
+    }
+
+    .theme-hero .gradient-wave:nth-child(1) {
+      top: -16%;
+      left: 16%;
+      width: 42%;
+      height: 42%;
+      background: radial-gradient(circle, rgba(252,147,77,0.42), transparent 54%);
+    }
+
+    .theme-hero .gradient-wave:nth-child(2) {
+      top: 18%;
+      right: -12%;
+      width: 40%;
+      height: 40%;
+      background: radial-gradient(circle, rgba(255,255,255,0.18), transparent 62%);
+    }
+
+    .theme-hero .gradient-wave:nth-child(3) {
+      bottom: -10%;
+      left: 14%;
+      width: 48%;
+      height: 48%;
+      background: radial-gradient(circle, rgba(255,98,170,0.22), transparent 60%);
+    }
+
+    body.neon .theme-hero .gradient-wave:nth-child(1) {
+      background: radial-gradient(circle, rgba(0,255,255,0.32), transparent 54%);
+    }
+
+    body.neon .theme-hero .gradient-wave:nth-child(2) {
+      background: radial-gradient(circle, rgba(255,20,255,0.22), transparent 62%);
+    }
+
+    body.neon .theme-hero .gradient-wave:nth-child(3) {
+      background: radial-gradient(circle, rgba(140,255,255,0.18), transparent 60%);
+    }
+
+    body.sunset .theme-hero .gradient-wave:nth-child(1) {
+      background: radial-gradient(circle, rgba(255,190,130,0.36), transparent 54%);
+    }
+
+    body.sunset .theme-hero .gradient-wave:nth-child(2) {
+      background: radial-gradient(circle, rgba(255,120,145,0.24), transparent 62%);
+    }
+
+    body.sunset .theme-hero .gradient-wave:nth-child(3) {
+      background: radial-gradient(circle, rgba(255,80,98,0.28), transparent 60%);
+    }
+
+    .hero .theme-card {
+      padding: 24px;
+    }
+
+  </style>
+</head>
+<body class="dark">
+  <div class="particle-layer" aria-hidden="true"></div>
+  <div class="theme-hero" aria-hidden="true">
+    <div class="gradient-wave"></div>
+    <div class="gradient-wave"></div>
+    <div class="gradient-wave"></div>
+  </div>
+  <div class="page-wrap">
+    <section class="hero">
+      <div class="hero-top">
+        <div class="title-block">
+          <h1>Movie Recommendation Lounge</h1>
+          <p>Explore curated film picks with cinematic style, soft glass cards, and theme transitions inspired by dark theater, neon sci-fi, and warm sunsets.</p>
+        </div>
+        <div class="theme-card">
+          <h3>Select your mood</h3>
+          <div class="theme-switcher">
+            <label for="themeSelect">Theme</label>
+            <select id="themeSelect" aria-label="Theme selector">
+              <option value="dark" selected>Dark Cinematic</option>
+              <option value="neon">Neon Sci-Fi</option>
+              <option value="sunset">Warm Sunset</option>
+            </select>
+          </div>
+        </div>
+      </div>
+
+      <div class="recommendations">
+        <article class="movie-card">
+          <div>
+            <h2>Starlight Echo</h2>
+            <div class="meta">
+              <span class="tag">Sci-fi Drama</span>
+              <span>2025</span>
+            </div>
+            <p>Drifting between memory and reality, a crew of explorers navigates starfields and personal secrets in a visually rich voyage.</p>
+          </div>
+          <div>
+            <div class="rating"><span>⭐ 8.9</span> Captivating visuals</div>
+            <button>Watch Trailer</button>
+          </div>
+        </article>
+        <article class="movie-card">
+          <div>
+            <h2>Neon Harbor</h2>
+            <div class="meta">
+              <span class="tag">Cyber Noir</span>
+              <span>2041</span>
+            </div>
+            <p>A fast-paced urban mystery where neon reflections and high-tech shadows hide the next clue to a deeper conspiracy.</p>
+          </div>
+          <div>
+            <div class="rating"><span>⭐ 9.2</span> Pulse-pounding style</div>
+            <button>Watch Trailer</button>
+          </div>
+        </article>
+        <article class="movie-card">
+          <div>
+            <h2>Sunset Boulevard</h2>
+            <div class="meta">
+              <span class="tag">Romantic Adventure</span>
+              <span>2024</span>
+            </div>
+            <p>A warm journey of friendship and hope, blending coastal sunsets with heartfelt moments and golden-lit landscapes.</p>
+          </div>
+          <div>
+            <div class="rating"><span>⭐ 8.4</span> Tender atmosphere</div>
+            <button>Watch Trailer</button>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <footer class="footer">
+      <div>All recommendations are fictional and handcrafted for style.</div>
+      <div>Built with HTML, CSS, and JavaScript.</div>
+    </footer>
+  </div>
+
+  <script>
+    const body = document.body;
+    const select = document.getElementById('themeSelect');
+    const particleLayer = document.querySelector('.particle-layer');
+
+    const themes = {
+      dark: {
+        particles: [
+          { size: 12, x: '12%', y: '18%', color: 'rgba(255,145,87,0.18)' },
+          { size: 24, x: '75%', y: '22%', color: 'rgba(255,129,125,0.16)' },
+          { size: 10, x: '52%', y: '78%', color: 'rgba(129, 147, 255, 0.18)' },
+          { size: 18, x: '26%', y: '64%', color: 'rgba(255,200,140,0.12)' },
+        ]
+      },
+      neon: {
+        particles: [
+          { size: 14, x: '18%', y: '12%', color: 'rgba(0,255,255,0.26)' },
+          { size: 10, x: '77%', y: '24%', color: 'rgba(255,18,255,0.28)' },
+          { size: 22, x: '35%', y: '72%', color: 'rgba(72,255,219,0.22)' },
+          { size: 16, x: '63%', y: '55%', color: 'rgba(255,86,209,0.22)' },
+        ]
+      },
+      sunset: {
+        particles: [
+          { size: 16, x: '14%', y: '22%', color: 'rgba(255,170,112,0.24)' },
+          { size: 18, x: '69%', y: '28%', color: 'rgba(255,96,137,0.22)' },
+          { size: 12, x: '43%', y: '66%', color: 'rgba(255,218,152,0.18)' },
+          { size: 22, x: '59%', y: '74%', color: 'rgba(255,131,158,0.16)' },
+        ]
+      }
+    };
+
+    function createParticles(themeName) {
+      particleLayer.innerHTML = '';
+      themes[themeName].particles.forEach((particle, index) => {
+        const dot = document.createElement('div');
+        dot.className = 'particle';
+        dot.style.width = `${particle.size}px`;
+        dot.style.height = `${particle.size}px`;
+        dot.style.left = particle.x;
+        dot.style.top = particle.y;
+        dot.style.background = particle.color;
+        dot.style.animationDelay = `${index * 1.4}s`;
+        dot.style.animationDuration = `${16 + index * 2}s`;
+        particleLayer.appendChild(dot);
+      });
+    }
+
+    function updateTheme(themeName) {
+      body.classList.remove('dark', 'neon', 'sunset');
+      body.classList.add(themeName);
+      createParticles(themeName);
+    }
+
+    select.addEventListener('change', (event) => {
+      updateTheme(event.target.value);
+    });
+
+    updateTheme('dark');
+  </script>
+</body>
+</html>

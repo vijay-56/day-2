@@ -1,0 +1,535 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Movie Suggester</title>
+    <style>
+      :root {
+        font-family: Inter, system-ui, sans-serif;
+        color: #f8fafc;
+        transition: background 0.6s ease;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        min-height: 100%;
+      }
+
+      body {
+        display: grid;
+        place-items: center;
+        padding: 24px;
+        background: var(--page-bg);
+        overflow: hidden;
+        transition: background 0.7s ease;
+      }
+
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        opacity: 0.25;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160' viewBox='0 0 160 160'%3E%3Cg fill='none' stroke='rgba(255,255,255,0.08)' stroke-width='2'%3E%3Cpath d='M20 20h120v120H20z'/%3E%3Cpath d='M80 20v120M20 80h120'/%3E%3C/g%3E%3C/svg%3E");
+        background-size: 160px;
+        pointer-events: none;
+      }
+
+      body.theme-dark {
+        --page-bg: radial-gradient(circle at 20% 20%, rgba(81, 83, 238, 0.35), transparent 22%),
+          radial-gradient(circle at 86% 12%, rgba(255, 131, 92, 0.18), transparent 22%),
+          linear-gradient(135deg, #070914 0%, #0f1431 30%, #120b2b 60%, #100a24 100%);
+        --panel-bg: rgba(14, 24, 51, 0.7);
+        --panel-border: rgba(255, 255, 255, 0.12);
+        --panel-shadow: 0 36px 110px rgba(0, 15, 40, 0.32);
+        --text-muted: rgba(248, 250, 252, 0.75);
+        --accent-start: #4f46e5;
+        --accent-end: #f97316;
+        --button-shadow: 0 18px 40px rgba(79, 70, 229, 0.25);
+        --particle-color: rgba(255, 192, 64, 0.9);
+        --soft-glow: rgba(156, 63, 255, 0.22);
+      }
+
+      body.theme-neon {
+        --page-bg: radial-gradient(circle at 10% 18%, rgba(16, 185, 129, 0.18), transparent 14%),
+          radial-gradient(circle at 85% 15%, rgba(236, 72, 153, 0.24), transparent 16%),
+          linear-gradient(135deg, #03040d 0%, #02020a 30%, #09010c 60%, #02020a 100%);
+        --panel-bg: rgba(8, 12, 23, 0.72);
+        --panel-border: rgba(56, 189, 248, 0.2);
+        --panel-shadow: 0 36px 110px rgba(8, 22, 56, 0.4);
+        --text-muted: rgba(226, 232, 240, 0.72);
+        --accent-start: #06b6d4;
+        --accent-end: #ec4899;
+        --button-shadow: 0 18px 40px rgba(6, 182, 212, 0.22);
+        --particle-color: rgba(56, 189, 248, 0.95);
+        --soft-glow: rgba(59, 130, 246, 0.18);
+      }
+
+      body.theme-sunset {
+        --page-bg: radial-gradient(circle at 14% 18%, rgba(251, 191, 36, 0.2), transparent 16%),
+          radial-gradient(circle at 84% 12%, rgba(251, 146, 60, 0.2), transparent 16%),
+          linear-gradient(135deg, #2b0d11 0%, #3a0e16 24%, #651b1d 52%, #9c2b2e 78%, #f97316 100%);
+        --panel-bg: rgba(26, 16, 29, 0.72);
+        --panel-border: rgba(252, 165, 90, 0.16);
+        --panel-shadow: 0 36px 110px rgba(35, 15, 28, 0.36);
+        --text-muted: rgba(248, 250, 252, 0.78);
+        --accent-start: #fb7185;
+        --accent-end: #fbbf24;
+        --button-shadow: 0 18px 40px rgba(251, 113, 133, 0.24);
+        --particle-color: rgba(251, 191, 36, 0.9);
+        --soft-glow: rgba(251, 146, 60, 0.2);
+      }
+
+      .scene {
+        position: relative;
+        width: min(820px, 100%);
+        padding: 42px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        border-radius: 40px;
+        overflow: hidden;
+        box-shadow: var(--panel-shadow);
+        backdrop-filter: blur(22px);
+        transition: background 0.6s ease, box-shadow 0.6s ease, border-color 0.6s ease;
+      }
+
+      .scene::before,
+      .scene::after {
+        content: '';
+        position: absolute;
+        width: 320px;
+        height: 320px;
+        border-radius: 50%;
+        filter: blur(80px);
+        opacity: 0.55;
+      }
+
+      .scene::before {
+        top: -120px;
+        left: -120px;
+        background: var(--accent-start);
+      }
+
+      .scene::after {
+        bottom: -120px;
+        right: -100px;
+        background: var(--accent-end);
+      }
+
+      .scene::after {
+        animation: drift 16s ease-in-out infinite;
+      }
+
+      @keyframes drift {
+        0%, 100% { transform: translateY(0) translateX(0); }
+        50% { transform: translateY(-16px) translateX(12px); }
+      }
+
+      .particles {
+        position: absolute;
+        inset: 0;
+        pointer-events: none;
+        overflow: hidden;
+      }
+
+      .particle {
+        position: absolute;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--particle-color);
+        box-shadow: 0 0 16px rgba(255, 255, 255, 0.32);
+        animation: float 12s ease-in-out infinite;
+        opacity: 0;
+      }
+
+      .particle:nth-child(1) { left: 8%; top: 18%; animation-delay: 0s; }
+      .particle:nth-child(2) { left: 74%; top: 12%; animation-delay: 1.6s; width: 10px; height: 10px; }
+      .particle:nth-child(3) { left: 52%; top: 78%; animation-delay: 2.4s; }
+      .particle:nth-child(4) { left: 22%; top: 70%; animation-delay: 4.2s; width: 6px; height: 6px; }
+      .particle:nth-child(5) { left: 88%; top: 46%; animation-delay: 4.8s; }
+      .particle:nth-child(6) { left: 28%; top: 32%; animation-delay: 6.4s; width: 7px; height: 7px; }
+      .particle:nth-child(7) { left: 62%; top: 54%; animation-delay: 7.0s; width: 9px; height: 9px; }
+      .particle:nth-child(8) { left: 15%; top: 14%; animation-delay: 8.4s; }
+      .particle:nth-child(9) { left: 81%; top: 72%; animation-delay: 9.2s; }
+      .particle:nth-child(10) { left: 46%; top: 22%; animation-delay: 9.8s; }
+
+      @keyframes float {
+        0%, 100% { transform: translateY(0) scale(0.92); opacity: 0.18; }
+        50% { transform: translateY(-28px) scale(1.08); opacity: 0.88; }
+      }
+
+      .glass-card {
+        position: relative;
+        padding: 36px;
+        border-radius: 32px;
+        background: rgba(10, 18, 36, 0.72);
+        border: 1px solid var(--panel-border);
+        box-shadow: 0 24px 90px rgba(0, 0, 0, 0.25);
+        transition: background 0.6s ease, border-color 0.6s ease;
+      }
+
+      .glass-card::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        background: linear-gradient(135deg, rgba(255,255,255,0.05), transparent 42%, rgba(255,255,255,0.08));
+        pointer-events: none;
+      }
+
+      .hero {
+        display: grid;
+        gap: 18px;
+      }
+
+      .hero h1 {
+        margin: 0;
+        font-size: clamp(2.5rem, 4vw, 3.6rem);
+        letter-spacing: -0.05em;
+      }
+
+      .hero p {
+        margin: 0;
+        max-width: 720px;
+        color: var(--text-muted);
+        line-height: 1.75;
+        font-size: 1rem;
+      }
+
+      .theme-bar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin: 24px 0 8px;
+      }
+
+      .theme-button {
+        flex: 1;
+        min-width: 110px;
+        padding: 14px 18px;
+        border-radius: 16px;
+        border: 1px solid rgba(255, 255, 255, 0.14);
+        background: rgba(255, 255, 255, 0.06);
+        color: #fff;
+        cursor: pointer;
+        transition: transform 0.2s ease, background 0.3s ease, border-color 0.3s ease;
+      }
+
+      .theme-button.active,
+      .theme-button:hover {
+        background: rgba(255, 255, 255, 0.14);
+        transform: translateY(-2px);
+        border-color: rgba(255, 255, 255, 0.24);
+      }
+
+      .form-panel {
+        display: grid;
+        gap: 18px;
+        margin-top: 18px;
+      }
+
+      .form-grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 18px;
+      }
+
+      .form-grid.full {
+        grid-template-columns: 1fr;
+      }
+
+      label {
+        display: block;
+        color: var(--text-muted);
+        font-size: 0.85rem;
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+
+      select,
+      button,
+      input {
+        width: 100%;
+        padding: 16px 18px;
+        border-radius: 18px;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.05);
+        color: #f8fafc;
+        font-size: 1rem;
+        outline: none;
+      }
+
+      select {
+        appearance: none;
+      }
+
+      button.primary {
+        display: inline-flex;
+        justify-content: center;
+        align-items: center;
+        gap: 10px;
+        background: linear-gradient(135deg, var(--accent-start), var(--accent-end));
+        border-color: transparent;
+        box-shadow: var(--button-shadow);
+        font-weight: 700;
+        transition: transform 0.25s ease, box-shadow 0.25s ease;
+      }
+
+      button.primary:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 24px 58px rgba(0, 0, 0, 0.28);
+      }
+
+      .output {
+        margin-top: 28px;
+        min-height: 180px;
+      }
+
+      .movie-card {
+        position: relative;
+        overflow: hidden;
+        padding: 28px;
+        border-radius: 26px;
+        background: rgba(6, 14, 31, 0.78);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        box-shadow: 0 30px 90px rgba(0, 0, 0, 0.22);
+      }
+
+      .movie-card::before {
+        content: '';
+        position: absolute;
+        top: -24%;
+        right: -20%;
+        width: 220px;
+        height: 220px;
+        background: radial-gradient(circle, rgba(255,255,255,0.12), transparent 54%);
+        filter: blur(32px);
+      }
+
+      .movie-card h2 {
+        margin: 0 0 12px;
+        font-size: 2rem;
+      }
+
+      .movie-card p {
+        margin: 10px 0;
+        color: rgba(226, 232, 240, 0.84);
+      }
+
+      .hint {
+        margin: 0;
+        color: var(--text-muted);
+        line-height: 1.6;
+      }
+
+      @media (max-width: 680px) {
+        .scene {
+          padding: 28px;
+        }
+
+        .form-grid {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body class="theme-dark">
+    <div class="scene">
+      <div class="particles">
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+        <span class="particle"></span>
+      </div>
+
+      <section class="glass-card">
+        <div class="hero">
+          <h1>Movie Recommendation Studio</h1>
+          <p>Switch themes instantly and receive movie suggestions based on genre—no API, no backend, just pure frontend magic.</p>
+        </div>
+
+        <div class="theme-bar">
+          <button class="theme-button active" data-theme="theme-dark">Dark Cinematic</button>
+          <button class="theme-button" data-theme="theme-neon">Neon Sci-Fi</button>
+          <button class="theme-button" data-theme="theme-sunset">Warm Sunset</button>
+        </div>
+
+        <div class="form-panel">
+          <div class="form-grid">
+            <div>
+              <label for="genre-select">Choose a genre</label>
+              <select id="genre-select">
+                <option value="">-- Select a genre --</option>
+                <option value="Action">Action</option>
+                <option value="Comedy">Comedy</option>
+                <option value="Drama">Drama</option>
+                <option value="Sci-Fi">Sci-Fi</option>
+                <option value="Crime">Crime</option>
+              </select>
+            </div>
+            <div>
+              <label for="mood-select">Movie mood</label>
+              <select id="mood-select">
+                <option value="Top Pick">Top Pick</option>
+                <option value="Feel Good">Feel Good</option>
+                <option value="Thriller">Thriller</option>
+                <option value="Classic">Classic</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="form-grid full">
+            <button id="suggest-button" class="primary">Suggest a Movie</button>
+          </div>
+        </div>
+
+        <div id="movie-output" class="output">
+          <p class="hint">Pick a genre, choose a mood, and hit the button to reveal an instant recommendation.</p>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const movies = [
+        { title: 'The Dark Knight', genre: 'Action', mood: 'Thriller', year: 2008, rating: 9.0 },
+        { title: 'Mad Max: Fury Road', genre: 'Action', mood: 'Top Pick', year: 2015, rating: 8.1 },
+        { title: 'Guardians of the Galaxy', genre: 'Action', mood: 'Feel Good', year: 2014, rating: 8.0 },
+        { title: 'The Grand Budapest Hotel', genre: 'Comedy', mood: 'Feel Good', year: 2014, rating: 8.1 },
+        { title: 'Superbad', genre: 'Comedy', mood: 'Feel Good', year: 2007, rating: 7.6 },
+        { title: 'Step Brothers', genre: 'Comedy', mood: 'Top Pick', year: 2008, rating: 6.9 },
+        { title: 'Forrest Gump', genre: 'Drama', mood: 'Classic', year: 1994, rating: 8.8 },
+        { title: 'The Shawshank Redemption', genre: 'Drama', mood: 'Classic', year: 1994, rating: 9.3 },
+        { title: 'Parasite', genre: 'Drama', mood: 'Thriller', year: 2019, rating: 8.6 },
+        { title: 'Inception', genre: 'Sci-Fi', mood: 'Thriller', year: 2010, rating: 8.8 },
+        { title: 'The Matrix', genre: 'Sci-Fi', mood: 'Classic', year: 1999, rating: 8.7 },
+        { title: 'Interstellar', genre: 'Sci-Fi', mood: 'Top Pick', year: 2014, rating: 8.6 },
+        { title: 'The Godfather', genre: 'Crime', mood: 'Classic', year: 1972, rating: 9.2 },
+        { title: 'Pulp Fiction', genre: 'Crime', mood: 'Top Pick', year: 1994, rating: 8.9 },
+        { title: 'Goodfellas', genre: 'Crime', mood: 'Thriller', year: 1990, rating: 8.7 }
+      ];
+
+      const genreSelect = document.getElementById('genre-select');
+      const moodSelect = document.getElementById('mood-select');
+      const button = document.getElementById('suggest-button');
+      const output = document.getElementById('movie-output');
+      const themeButtons = document.querySelectorAll('.theme-button');
+      const body = document.body;
+
+      const themeMap = {
+        'theme-dark': 'Dark Cinematic',
+        'theme-neon': 'Neon Sci-Fi',
+        'theme-sunset': 'Warm Sunset'
+      };
+
+      function setTheme(themeClass) {
+        body.classList.remove('theme-dark', 'theme-neon', 'theme-sunset');
+        body.classList.add(themeClass);
+        themeButtons.forEach(button => {
+          button.classList.toggle('active', button.dataset.theme === themeClass);
+        });
+      }
+
+      themeButtons.forEach(themeButton => {
+        themeButton.addEventListener('click', () => setTheme(themeButton.dataset.theme));
+      });
+
+      button.addEventListener('click', () => {
+        const genre = genreSelect.value;
+        const mood = moodSelect.value;
+
+        if (!genre) {
+          output.innerHTML = '<p class="hint">Please choose a genre before requesting a recommendation.</p>';
+          return;
+        }
+
+        const filtered = movies.filter(movie => movie.genre === genre && movie.mood === mood);
+        const fallback = movies.filter(movie => movie.genre === genre);
+        const selected = filtered.length ? filtered[Math.floor(Math.random() * filtered.length)] : fallback[Math.floor(Math.random() * fallback.length)];
+
+        output.innerHTML = `
+          <div class="movie-card">
+            <h2>${selected.title}</h2>
+            <p><strong>Genre:</strong> ${selected.genre}</p>
+            <p><strong>Mood:</strong> ${selected.mood}</p>
+            <p><strong>Year:</strong> ${selected.year}</p>
+            <p><strong>Rating:</strong> ${selected.rating}/10</p>
+          </div>
+        `;
+      });
+    </script>
+  </body>
+</html>
+          <label for="genre-select">Choose a genre</label>
+          <select id="genre-select">
+            <option value="">-- Select a genre --</option>
+            <option value="Action">Action</option>
+            <option value="Comedy">Comedy</option>
+            <option value="Drama">Drama</option>
+            <option value="Sci-Fi">Sci-Fi</option>
+            <option value="Crime">Crime</option>
+          </select>
+          <button id="suggest-button">Suggest a Movie</button>
+        </div>
+
+        <div id="movie-output" class="output">
+          <p class="hint">Pick a genre and click the button to get a recommendation.</p>
+        </div>
+      </section>
+    </div>
+
+    <script>
+      const movies = [
+        { title: 'The Dark Knight', genre: 'Action', year: 2008, rating: 9.0 },
+        { title: 'Mad Max: Fury Road', genre: 'Action', year: 2015, rating: 8.1 },
+        { title: 'Guardians of the Galaxy', genre: 'Action', year: 2014, rating: 8.0 },
+        { title: 'Step Brothers', genre: 'Comedy', year: 2008, rating: 6.9 },
+        { title: 'The Grand Budapest Hotel', genre: 'Comedy', year: 2014, rating: 8.1 },
+        { title: 'Superbad', genre: 'Comedy', year: 2007, rating: 7.6 },
+        { title: 'Forrest Gump', genre: 'Drama', year: 1994, rating: 8.8 },
+        { title: 'The Shawshank Redemption', genre: 'Drama', year: 1994, rating: 9.3 },
+        { title: 'Parasite', genre: 'Drama', year: 2019, rating: 8.6 },
+        { title: 'Inception', genre: 'Sci-Fi', year: 2010, rating: 8.8 },
+        { title: 'The Matrix', genre: 'Sci-Fi', year: 1999, rating: 8.7 },
+        { title: 'Interstellar', genre: 'Sci-Fi', year: 2014, rating: 8.6 },
+        { title: 'The Godfather', genre: 'Crime', year: 1972, rating: 9.2 },
+        { title: 'Pulp Fiction', genre: 'Crime', year: 1994, rating: 8.9 },
+        { title: 'Goodfellas', genre: 'Crime', year: 1990, rating: 8.7 }
+      ];
+
+      const genreSelect = document.getElementById('genre-select');
+      const button = document.getElementById('suggest-button');
+      const output = document.getElementById('movie-output');
+
+      button.addEventListener('click', () => {
+        const genre = genreSelect.value;
+        if (!genre) {
+          output.innerHTML = '<p class="hint">Please choose a genre first.</p>';
+          return;
+        }
+
+        const matches = movies.filter(movie => movie.genre === genre);
+        const pick = matches[Math.floor(Math.random() * matches.length)];
+
+        output.innerHTML = `
+          <div class="movie-card">
+            <h2>${pick.title}</h2>
+            <p><strong>Genre:</strong> ${pick.genre}</p>
+            <p><strong>Year:</strong> ${pick.year}</p>
+            <p><strong>Rating:</strong> ${pick.rating}/10</p>
+          </div>
+        `;
+      });
+    </script>
+  </body>
+</html>
